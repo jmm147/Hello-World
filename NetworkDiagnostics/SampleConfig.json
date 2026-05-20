@@ -1,0 +1,133 @@
+{
+    "SourceHostname": "WEBSRV01",
+    "SourceIP": "10.0.1.10",
+    "SourceSubnetMask": "255.255.255.0",
+    "SourceGateway": "10.0.1.1",
+    "SourceFQDN": "websrv01.contoso.com",
+    "SourceNICName": "Ethernet0",
+    "SourceNICSpeed": "10Gbps",
+    "SourceOS": "Windows Server 2022",
+    "SourceMachineType": "Virtual",
+
+    "VirtualizationInfo": {
+        "HypervisorType": "VMware ESXi",
+        "HypervisorVersion": "8.0 U2",
+        "HostName": "ESXi-Host-01",
+        "HostIP": "10.0.0.50",
+        "HostFQDN": "esxi-host-01.contoso.com",
+        "ClusterName": "Prod-Cluster-01",
+        "DatacenterName": "DC-East",
+        "vSwitchName": "DSwitch-Prod",
+        "vSwitchType": "Distributed",
+        "PortGroupName": "DVPG-VLAN100-Servers",
+        "VLANID": "100",
+        "vNICType": "VMXNet3",
+        "vNICCount": "2",
+        "TeamingPolicy": "Active-Active",
+        "SRIOVEnabled": "No",
+        "RSSEnabled": "Yes",
+        "PhysicalUplinks": "4",
+        "UplinkSpeed": "25Gbps",
+        "TrafficShaping": "None",
+        "JumboFrames": "Yes-9000"
+    },
+
+    "DestinationHostname": "DBSRV01",
+    "DestinationIP": "10.0.2.20",
+    "DestinationFQDN": "dbsrv01.contoso.com",
+    "DestinationSubnetMask": "255.255.255.0",
+    "DestinationGateway": "10.0.2.1",
+    "DestinationType": "Server",
+    "DestinationMachineType": "Physical",
+    "DestinationVirtualizationInfo": {},
+
+    "NetworkDevices": [
+        {
+            "Order": 1,
+            "Name": "Core-SW-01",
+            "Type": "Switch",
+            "FQDN": "core-sw-01.contoso.com",
+            "ManagementIP": "10.0.0.11",
+            "InterfaceIP": "10.0.1.1",
+            "Gateway": "10.0.0.1",
+            "SubnetMask": "255.255.255.0",
+            "Make": "Cisco",
+            "Model": "Nexus 9336C-FX2",
+            "InterfaceSpeed": "25Gbps",
+            "Notes": "Core aggregation switch"
+        },
+        {
+            "Order": 2,
+            "Name": "FW-01",
+            "Type": "Firewall",
+            "FQDN": "fw-01.contoso.com",
+            "ManagementIP": "10.0.0.12",
+            "InterfaceIP": "10.0.100.1",
+            "Gateway": "10.0.0.1",
+            "SubnetMask": "255.255.255.0",
+            "Make": "Palo Alto",
+            "Model": "PA-5260",
+            "InterfaceSpeed": "10Gbps",
+            "Notes": "Inter-VLAN firewall"
+        },
+        {
+            "Order": 3,
+            "Name": "Core-SW-02",
+            "Type": "Switch",
+            "FQDN": "core-sw-02.contoso.com",
+            "ManagementIP": "10.0.0.13",
+            "InterfaceIP": "10.0.2.1",
+            "Gateway": "10.0.0.1",
+            "SubnetMask": "255.255.255.0",
+            "Make": "Cisco",
+            "Model": "Nexus 9336C-FX2",
+            "InterfaceSpeed": "25Gbps",
+            "Notes": "Database VLAN switch"
+        }
+    ],
+
+    "DNSServers": [
+        { "IP": "10.0.0.5", "Name": "DC01" },
+        { "IP": "10.0.0.6", "Name": "DC02" }
+    ],
+
+    "DNSLookupNames": [
+        "dbsrv01.contoso.com",
+        "websrv01.contoso.com",
+        "contoso.com"
+    ],
+
+    "PingCount": 100,
+    "PingTimeout": 4000,
+    "PingPacketSize": 32,
+
+    "MTUTestStart": 1500,
+    "MTUTestEnd": 576,
+    "MTUTestStep": 10,
+    "MTUTestTimeout": 4000,
+
+    "TCPPorts": [
+        { "Port": 445, "ServiceName": "SMB" },
+        { "Port": 1433, "ServiceName": "SQL Server" },
+        { "Port": 3389, "ServiceName": "RDP" },
+        { "Port": 443, "ServiceName": "HTTPS" },
+        { "Port": 135, "ServiceName": "RPC" },
+        { "Port": 5985, "ServiceName": "WinRM" }
+    ],
+    "TCPTimeout": 5000,
+
+    "ThroughputSharePath": "\\\\DBSRV01\\TestShare",
+    "ThroughputLocalTempPath": "C:\\Temp\\NetDiag",
+    "LargeFileSizesGB": [1, 2, 4],
+    "SmallFileBatches": [
+        { "FileCount": 10000, "MinSizeKB": 1, "MaxSizeKB": 1024 },
+        { "FileCount": 100000, "MinSizeKB": 1, "MaxSizeKB": 1024 }
+    ],
+
+    "TracerouteMaxHops": 30,
+    "TracerouteTimeout": 5000,
+
+    "ReportOutputPath": "C:\\Reports\\NetworkDiag_Report.html",
+    "ReportTitle": "Network Diagnostics: WEBSRV01 to DBSRV01",
+    "ReportAuthor": "Network Team"
+}
