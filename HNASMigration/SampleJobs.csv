@@ -1,0 +1,4 @@
+GSID,Source,Destination,ManagementServer
+G0001,\\hnas01\finance\share01,\\cvo01\finance\share01,mgmt01.corp.local
+G0002,\\hnas01\hr\share02,\\cvo01\hr\share02,mgmt01.corp.local
+G0003,\\hnas02\eng\projects,\\cvo02\eng\projects,mgmt02.corp.local
