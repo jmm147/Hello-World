@@ -26,9 +26,11 @@ destinations using `robocopy`.
 
 - Windows PowerShell 5.1+ or PowerShell 7+ on Windows.
 - `robocopy` (ships with Windows).
-- Permissions to read source ACLs (`/COPY:DATSO` preserves NTFS security) and
-  write to the CVO destination. For remote memory sampling, WinRM/CIM access to
-  each management server.
+- Permissions to read the full source security descriptor — the default
+  `/COPY:DATSOU` (equivalent to `/COPYALL`) copies ownership and auditing info,
+  which typically requires backup/restore privileges — and write to the CVO
+  destination. For remote memory sampling, WinRM/CIM access to each management
+  server.
 
 ## Input CSV
 
@@ -67,7 +69,7 @@ See `SampleJobs.csv`.
 | `-MemoryCheckIntervalSeconds` | `30` | Re-sample interval while throttled. |
 | `-MaxThrottleWaitMinutes` | `60` | Max wait before proceeding anyway. |
 | `-MultiThreadCount` | `32` | Robocopy `/MT` value. |
-| `-CopyFlags` | `DATSO` | Robocopy `/COPY` flags (incl. ACLs + owner). |
+| `-CopyFlags` | `DATSOU` | Robocopy `/COPY` flags; `DATSOU` == `/COPYALL`. |
 | `-RetryCount` / `-RetryWaitSeconds` | `2` / `5` | Robocopy `/R` and `/W`. |
 | `-Fresh` | _(off)_ | Ignore saved state and run everything. |
 

@@ -57,8 +57,10 @@
     Robocopy /MT value. Default 32.
 
 .PARAMETER CopyFlags
-    Robocopy /COPY flags. Default DATSO (Data, Attributes, Timestamps, Security
-    ACLs, Owner) which preserves NTFS permissions during the migration.
+    Robocopy /COPY flags. Default DATSOU which is equivalent to /COPYALL (Data,
+    Attributes, Timestamps, Security ACLs, Owner, aUditing) and preserves the
+    full NTFS security descriptor during the migration. Copying ownership and
+    auditing info typically requires running with backup/restore privileges.
 
 .PARAMETER RetryCount
     Robocopy /R retry count on failed copies. Default 2.
@@ -114,7 +116,7 @@ param(
     [int]$MultiThreadCount = 32,
 
     [Parameter()]
-    [string]$CopyFlags = "DATSO",
+    [string]$CopyFlags = "DATSOU",
 
     [Parameter()]
     [ValidateRange(0, 1000000)]
