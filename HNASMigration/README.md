@@ -7,7 +7,9 @@ destinations using `robocopy`.
 ## Features
 
 - **CSV-driven** – one row per migration job with columns `GSID`, `Source`,
-  `Destination`, `ManagementServer`.
+  `Destination`, `ManagementServer`. Only rows whose `ManagementServer` resolves
+  to the host running the script are processed (others are skipped), so the same
+  CSV can be deployed to every management server and each runs only its own jobs.
 - **Runtime modes**
   - `PreCopy` – initial bulk seed (`robocopy /E`).
   - `Delta` – incremental mirror including deletions (`robocopy /MIR`).

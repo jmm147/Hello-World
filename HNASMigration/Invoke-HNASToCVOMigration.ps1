@@ -26,6 +26,11 @@
       * Per-job logging        - robocopy writes one log per job named
                                 robo_<gsid>_<runtimemode>_<yyyyMMdd>.log.
 
+    Only rows whose ManagementServer resolves to the host running the script are
+    processed; rows for other management servers are skipped. This lets the same
+    CSV be deployed to every management server while each one copies only its own
+    jobs.
+
     Input CSV must contain the columns: GSID, Source, Destination, ManagementServer.
 
 .PARAMETER CsvPath
@@ -209,12 +214,44 @@ function Save-State {
 # ---------------------------------------------------------------------------
 # Management-server memory sampling + throttling
 # ---------------------------------------------------------------------------
+function Get-LocalHostName {
+    # All names by which this host may be referenced in the CSV.
+    $names = New-Object System.Collections.Generic.List[string]
+    foreach ($n in @(".", "localhost", "127.0.0.1", "::1", $env:COMPUTERNAME)) {
+        if ($n) { [void]$names.Add($n) }
+    }
+    try {
+        $hostName = [System.Net.Dns]::GetHostName()
+        if ($hostName) { [void]$names.Add($hostName) }
+        $entry = [System.Net.Dns]::GetHostEntry($hostName)
+        if ($entry.HostName) { [void]$names.Add($entry.HostName) }
+        foreach ($alias in $entry.Aliases) { if ($alias) { [void]$names.Add($alias) } }
+    }
+    catch { }
+    return ($names | Sort-Object -Unique)
+}
+
+$script:LocalHostNames = Get-LocalHostName
+
+function Test-IsLocalServer {
+    param([string]$Server)
+    if ([string]::IsNullOrWhiteSpace($Server)) { return $true }
+    $s = $Server.Trim()
+    # Strip a leading "\\" (UNC-style) and anything after the first dot so that
+    # both short and fully-qualified names compare equal.
+    $s = $s.TrimStart('\')
+    $short = $s.Split('.')[0]
+    foreach ($name in $script:LocalHostNames) {
+        if ($name -ieq $s -or $name.Split('.')[0] -ieq $short) { return $true }
+    }
+    return $false
+}
+
 function Get-MemoryUsagePercent {
     param([string]$Server)
     # Returns used physical memory as a percentage (0-100), or $null if it
     # cannot be determined for the given management server.
-    $isLocal = [string]::IsNullOrWhiteSpace($Server) -or
-               $Server -in @(".", "localhost", "127.0.0.1", $env:COMPUTERNAME)
+    $isLocal = Test-IsLocalServer -Server $Server
     try {
         if ($isLocal) {
             $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
@@ -356,7 +393,9 @@ Write-MigrationLog "Loaded $($jobs.Count) job(s) from $CsvPath" "OK"
 # --- Resume state ----------------------------------------------------------
 $state = Read-State -Path $StateFile
 
-$summary = [ordered]@{ Total = $jobs.Count; Completed = 0; Failed = 0; Skipped = 0 }
+$summary = [ordered]@{ Total = $jobs.Count; Completed = 0; Failed = 0; Skipped = 0; NotLocal = 0 }
+
+Write-MigrationLog "Processing only jobs whose ManagementServer is this host ($($env:COMPUTERNAME))." "INFO"
 
 # --- Process each job ------------------------------------------------------
 $index = 0
@@ -375,6 +414,13 @@ foreach ($job in $jobs) {
         [string]::IsNullOrWhiteSpace($destination)) {
         Write-MigrationLog "Row $index has a blank GSID/Source/Destination; skipping." "ERROR"
         $summary.Failed++
+        continue
+    }
+
+    # Only process jobs whose management server is the local host.
+    if (-not (Test-IsLocalServer -Server $mgmtServer)) {
+        Write-MigrationLog "[$gsid] ManagementServer '$mgmtServer' is not this host; skipping." "INFO"
+        $summary.NotLocal++
         continue
     }
 
@@ -445,6 +491,7 @@ Write-MigrationLog "================ Summary ================" "STEP"
 Write-MigrationLog "Total      : $($summary.Total)" "INFO"
 Write-MigrationLog "Completed  : $($summary.Completed)" "OK"
 Write-MigrationLog "Skipped    : $($summary.Skipped)" "INFO"
+Write-MigrationLog "Not local  : $($summary.NotLocal)" "INFO"
 Write-MigrationLog "Failed     : $($summary.Failed)" $(if ($summary.Failed -gt 0) { "ERROR" } else { "INFO" })
 Write-MigrationLog "State file : $StateFile" "INFO"
 Write-MigrationLog "========================================" "STEP"
