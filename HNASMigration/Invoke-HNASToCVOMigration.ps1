@@ -25,6 +25,10 @@
                                 drops or the maximum wait elapses.
       * Per-job logging        - robocopy writes one log per job named
                                 robo_<gsid>_<runtimemode>_<yyyyMMdd>.log.
+      * Rich HTML run log      - a colour-coded, self-contained HTML report
+                                (migration_<runtimemode>_<yyyyMMdd>.html) with
+                                per-level (INFO/WARN/ERROR/OK/STEP) toggle filters,
+                                live text search and entry counts.
 
     Only rows whose ManagementServer resolves to the host running the script are
     processed; rows for other management servers are skipped. This lets the same
@@ -159,10 +163,19 @@ if (-not $StateFile) {
 
 $runDate = Get-Date -Format "yyyyMMdd"
 $masterLog = Join-Path $LogDirectory ("migration_{0}_{1}.log" -f $RuntimeMode.ToLower(), $runDate)
+$htmlLog = Join-Path $LogDirectory ("migration_{0}_{1}.html" -f $RuntimeMode.ToLower(), $runDate)
 
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
+$script:LogEntries = New-Object System.Collections.Generic.List[object]
+
+function ConvertTo-HtmlText {
+    param([string]$Text)
+    if ($null -eq $Text) { return "" }
+    return $Text.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;')
+}
+
 function Write-MigrationLog {
     param(
         [Parameter(Mandatory = $true)][string]$Message,
@@ -178,6 +191,135 @@ function Write-MigrationLog {
         default { Write-Host $line -ForegroundColor Gray }
     }
     Add-Content -LiteralPath $masterLog -Value $line -Encoding UTF8
+    $script:LogEntries.Add([pscustomobject]@{ Time = $ts; Level = $Level; Message = $Message })
+}
+
+function Write-HtmlLog {
+    param([string]$Path)
+
+    $levels = @("INFO", "WARN", "ERROR", "OK", "STEP")
+    $counts = @{}
+    foreach ($l in $levels) { $counts[$l] = 0 }
+
+    $rows = New-Object System.Text.StringBuilder
+    foreach ($e in $script:LogEntries) {
+        if ($counts.ContainsKey($e.Level)) { $counts[$e.Level]++ }
+        $msg = ConvertTo-HtmlText $e.Message
+        [void]$rows.AppendLine(
+            ("      <tr class=`"lvl-{0}`" data-level=`"{0}`"><td class=`"t`">{1}</td><td class=`"l`"><span class=`"badge`">{0}</span></td><td class=`"m`">{2}</td></tr>" -f `
+                $e.Level, (ConvertTo-HtmlText $e.Time), $msg))
+    }
+
+    $filterButtons = New-Object System.Text.StringBuilder
+    foreach ($l in $levels) {
+        [void]$filterButtons.AppendLine(
+            ("    <button class=`"flt active`" data-level=`"{0}`" onclick=`"toggleLevel(this)`">{0} <span class=`"cnt`">{1}</span></button>" -f $l, $counts[$l]))
+    }
+
+    $generated = ConvertTo-HtmlText (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
+    $modeText = ConvertTo-HtmlText $RuntimeMode
+    $hostText = ConvertTo-HtmlText $env:COMPUTERNAME
+
+    $html = @"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HNAS -&gt; CVO Migration Log ($modeText $runDate)</title>
+<style>
+  :root {
+    --bg:#0f1419; --panel:#1a2029; --border:#2b3440; --text:#d6dde6; --muted:#8b97a5;
+    --info:#5aa9e6; --warn:#f0b429; --error:#f0506e; --ok:#36c275; --step:#22d3ee;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif; font-size:14px; }
+  header { padding:18px 24px; border-bottom:1px solid var(--border); background:var(--panel); }
+  header h1 { margin:0 0 4px; font-size:18px; }
+  header .meta { color:var(--muted); font-size:13px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+             padding:14px 24px; border-bottom:1px solid var(--border);
+             position:sticky; top:0; background:var(--bg); z-index:5; }
+  .flt { cursor:pointer; border:1px solid var(--border); background:var(--panel);
+         color:var(--muted); padding:6px 12px; border-radius:6px; font-size:13px; font-weight:600; }
+  .flt.active { color:var(--text); }
+  .flt[data-level=INFO].active  { border-color:var(--info);  box-shadow:inset 0 -2px 0 var(--info); }
+  .flt[data-level=WARN].active  { border-color:var(--warn);  box-shadow:inset 0 -2px 0 var(--warn); }
+  .flt[data-level=ERROR].active { border-color:var(--error); box-shadow:inset 0 -2px 0 var(--error); }
+  .flt[data-level=OK].active    { border-color:var(--ok);    box-shadow:inset 0 -2px 0 var(--ok); }
+  .flt[data-level=STEP].active  { border-color:var(--step);  box-shadow:inset 0 -2px 0 var(--step); }
+  .cnt { display:inline-block; min-width:18px; padding:0 5px; margin-left:4px;
+         border-radius:9px; background:var(--bg); color:var(--muted); font-size:11px; }
+  #search { flex:1; min-width:180px; padding:7px 10px; border-radius:6px;
+            border:1px solid var(--border); background:var(--panel); color:var(--text); }
+  .spacer { flex:1; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:5px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  td.t { color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; width:160px; }
+  td.l { width:70px; }
+  td.m { white-space:pre-wrap; font-family:Consolas,"Courier New",monospace; }
+  .badge { display:inline-block; padding:1px 7px; border-radius:4px; font-size:11px; font-weight:700; }
+  tr.lvl-INFO  .badge { background:rgba(90,169,230,.15);  color:var(--info); }
+  tr.lvl-WARN  .badge { background:rgba(240,180,41,.15);  color:var(--warn); }
+  tr.lvl-ERROR .badge { background:rgba(240,80,110,.18);  color:var(--error); }
+  tr.lvl-OK    .badge { background:rgba(54,194,117,.15);  color:var(--ok); }
+  tr.lvl-STEP  .badge { background:rgba(34,211,238,.15);  color:var(--step); }
+  tr.lvl-ERROR td.m { color:var(--error); }
+  tr.lvl-WARN  td.m { color:var(--warn); }
+  tr.lvl-OK    td.m { color:var(--ok); }
+  tr.lvl-STEP  td.m { color:var(--step); font-weight:600; }
+  tr.hidden { display:none; }
+  #empty { padding:24px; color:var(--muted); display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HNAS &rarr; CVO Migration Log</h1>
+  <div class="meta">Runtime mode: <b>$modeText</b> &nbsp;|&nbsp; Host: <b>$hostText</b> &nbsp;|&nbsp; Generated: $generated &nbsp;|&nbsp; $($script:LogEntries.Count) entries</div>
+</header>
+<div class="toolbar">
+$($filterButtons.ToString())
+  <input id="search" type="text" placeholder="Filter text..." oninput="applyFilter()">
+</div>
+<table>
+  <tbody id="log">
+$($rows.ToString())  </tbody>
+</table>
+<div id="empty">No log entries match the current filter.</div>
+<script>
+  var active = { INFO:true, WARN:true, ERROR:true, OK:true, STEP:true };
+  function toggleLevel(btn) {
+    var lvl = btn.getAttribute('data-level');
+    active[lvl] = !active[lvl];
+    btn.classList.toggle('active', active[lvl]);
+    applyFilter();
+  }
+  function applyFilter() {
+    var q = document.getElementById('search').value.toLowerCase();
+    var rows = document.querySelectorAll('#log tr');
+    var shown = 0;
+    rows.forEach(function (r) {
+      var lvl = r.getAttribute('data-level');
+      var text = r.querySelector('td.m').textContent.toLowerCase();
+      var ok = active[lvl] && (q === '' || text.indexOf(q) !== -1);
+      r.classList.toggle('hidden', !ok);
+      if (ok) shown++;
+    });
+    document.getElementById('empty').style.display = shown ? 'none' : 'block';
+  }
+</script>
+</body>
+</html>
+"@
+
+    Set-Content -LiteralPath $Path -Value $html -Encoding UTF8
+}
+
+function Exit-Migration {
+    param([int]$Code)
+    try { Write-HtmlLog -Path $htmlLog } catch { Write-Host "Failed to write HTML log: $($_.Exception.Message)" -ForegroundColor Red }
+    exit $Code
 }
 
 # ---------------------------------------------------------------------------
@@ -361,12 +503,12 @@ Write-Host ""
 
 if (-not (Get-Command robocopy -ErrorAction SilentlyContinue)) {
     Write-MigrationLog "robocopy was not found on this system. This tool must run on Windows." "ERROR"
-    exit 1
+    Exit-Migration 1
 }
 
 if (-not (Test-Path -LiteralPath $CsvPath)) {
     Write-MigrationLog "CSV file not found: $CsvPath" "ERROR"
-    exit 1
+    Exit-Migration 1
 }
 
 Write-MigrationLog "Master log  : $masterLog" "INFO"
@@ -377,7 +519,7 @@ if ($Fresh) { Write-MigrationLog "-Fresh specified: ignoring any existing state.
 $jobs = Import-Csv -LiteralPath $CsvPath
 if (-not $jobs -or $jobs.Count -eq 0) {
     Write-MigrationLog "CSV contains no rows: $CsvPath" "ERROR"
-    exit 1
+    Exit-Migration 1
 }
 
 $requiredColumns = @("GSID", "Source", "Destination", "ManagementServer")
@@ -385,7 +527,7 @@ $actualColumns = $jobs[0].PSObject.Properties.Name
 $missing = $requiredColumns | Where-Object { $_ -notin $actualColumns }
 if ($missing) {
     Write-MigrationLog "CSV is missing required column(s): $($missing -join ', '). Required: $($requiredColumns -join ', ')." "ERROR"
-    exit 1
+    Exit-Migration 1
 }
 
 Write-MigrationLog "Loaded $($jobs.Count) job(s) from $CsvPath" "OK"
@@ -496,4 +638,4 @@ Write-MigrationLog "Failed     : $($summary.Failed)" $(if ($summary.Failed -gt 0
 Write-MigrationLog "State file : $StateFile" "INFO"
 Write-MigrationLog "========================================" "STEP"
 
-if ($summary.Failed -gt 0) { exit 2 } else { exit 0 }
+if ($summary.Failed -gt 0) { Exit-Migration 2 } else { Exit-Migration 0 }

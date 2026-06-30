@@ -23,6 +23,9 @@ destinations using `robocopy`.
   threshold the job is paused until memory recovers or the max wait elapses.
 - **Per-job logging** – one robocopy log per job named
   `robo_<gsid>_<runtimemode>_<yyyyMMdd>.log`.
+- **Rich HTML run log** – a colour-coded, self-contained HTML report
+  (`migration_<runtimemode>_<yyyyMMdd>.html`) with per-level (`INFO/WARN/ERROR/OK/STEP`)
+  toggle filters, live text search and entry counts. No external dependencies.
 
 ## Requirements
 
@@ -84,5 +87,7 @@ See `SampleJobs.csv`.
 ## Outputs (in `LogDirectory`)
 
 - `robo_<gsid>_<runtimemode>_<yyyyMMdd>.log` – per-job robocopy log.
-- `migration_<runtimemode>_<yyyyMMdd>.log` – master run log.
+- `migration_<runtimemode>_<yyyyMMdd>.log` – master run log (plain text).
+- `migration_<runtimemode>_<yyyyMMdd>.html` – colour-coded HTML run log with
+  level filters and text search; open it in any browser.
 - `migration-state-<runtimemode>.json` – resume checkpoint.
